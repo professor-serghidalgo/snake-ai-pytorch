@@ -1,3 +1,4 @@
+import argparse
 import torch
 import random
 import numpy as np
@@ -100,13 +101,13 @@ class Agent:
         return final_move
 
 
-def train():
+def train(speed=40):
     plot_scores = []
     plot_mean_scores = []
     total_score = 0
     record = 0
     agent = Agent()
-    game = SnakeGameAI()
+    game = SnakeGameAI(speed=speed)
     while True:
         # get old state
         state_old = agent.get_state(game)
@@ -144,4 +145,7 @@ def train():
 
 
 if __name__ == '__main__':
-    train()
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--speed', type=int, default=40, help='Game tick rate (FPS). Higher = faster training.')
+    args = parser.parse_args()
+    train(speed=args.speed)
