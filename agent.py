@@ -103,7 +103,7 @@ class Agent:
         return final_move
 
 
-def train(speed=40, use_target=False, target_update_freq=10, headless=False, show_plot=True, max_games=None, detach_bootstrap=False):
+def train(speed=40, use_target=False, target_update_freq=10, headless=False, show_plot=True, max_games=None, detach_bootstrap=False, log_every=1):
     plot_scores = []
     plot_mean_scores = []
     total_score = 0
@@ -136,11 +136,13 @@ def train(speed=40, use_target=False, target_update_freq=10, headless=False, sho
             if agent.use_target and agent.n_games % agent.target_update_freq == 0:
                 agent.trainer.sync_target()
 
-            if score > record:
+            is_record = score > record
+            if is_record:
                 record = score
                 agent.model.save()
 
-            print('Game', agent.n_games, 'Score', score, 'Record:', record)
+            if agent.n_games % log_every == 0 or is_record:
+                print('Game', agent.n_games, 'Score', score, 'Record:', record)
 
             plot_scores.append(score)
             total_score += score
@@ -164,6 +166,7 @@ if __name__ == '__main__':
     parser.add_argument('--no-plot', action='store_true', help='Suppress the matplotlib training plot.')
     parser.add_argument('--max-games', type=int, default=None, help='Stop training after this many games. Default: run forever.')
     parser.add_argument('--detach-bootstrap', action='store_true', help='Detach the bootstrap from the autograd graph (semi-gradient Q-learning). No effect when --target is on, since the target network is already detached. Default: residual gradient.')
+    parser.add_argument('--log-every', type=int, default=1, help='Print per-game status every N games. Record-setting games are always printed. Default: every game.')
     args = parser.parse_args()
     train(
         speed=args.speed,
@@ -173,4 +176,5 @@ if __name__ == '__main__':
         show_plot=not args.no_plot,
         max_games=args.max_games,
         detach_bootstrap=args.detach_bootstrap,
+        log_every=args.log_every,
     )
