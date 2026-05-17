@@ -27,13 +27,17 @@ BLOCK_SIZE = 20
 
 class SnakeGameAI:
 
-    def __init__(self, w=640, h=480, speed=40):
+    def __init__(self, w=640, h=480, speed=40, headless=False):
         self.w = w
         self.h = h
         self.speed = speed
+        self.headless = headless
         # init display
-        self.display = pygame.display.set_mode((self.w, self.h))
-        pygame.display.set_caption('Snake')
+        if headless:
+            self.display = None
+        else:
+            self.display = pygame.display.set_mode((self.w, self.h))
+            pygame.display.set_caption('Snake')
         self.clock = pygame.time.Clock()
         self.reset()
 
@@ -90,8 +94,9 @@ class SnakeGameAI:
             self.snake.pop()
         
         # 5. update ui and clock
-        self._update_ui()
-        self.clock.tick(self.speed)
+        if not self.headless:
+            self._update_ui()
+            self.clock.tick(self.speed)
         # 6. return game over and score
         return reward, game_over, self.score
 

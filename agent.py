@@ -103,13 +103,13 @@ class Agent:
         return final_move
 
 
-def train(speed=40, use_target=False, target_update_freq=10):
+def train(speed=40, use_target=False, target_update_freq=10, headless=False, show_plot=True, max_games=None):
     plot_scores = []
     plot_mean_scores = []
     total_score = 0
     record = 0
     agent = Agent(use_target=use_target, target_update_freq=target_update_freq)
-    game = SnakeGameAI(speed=speed)
+    game = SnakeGameAI(speed=speed, headless=headless)
     while True:
         # get old state
         state_old = agent.get_state(game)
@@ -146,13 +146,29 @@ def train(speed=40, use_target=False, target_update_freq=10):
             total_score += score
             mean_score = total_score / agent.n_games
             plot_mean_scores.append(mean_score)
-            plot(plot_scores, plot_mean_scores)
+            if show_plot:
+                plot(plot_scores, plot_mean_scores)
+
+            if max_games is not None and agent.n_games >= max_games:
+                break
+
+    print(f'Done. Games: {agent.n_games}, Record: {record}, Mean: {total_score / agent.n_games:.2f}')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('--speed', type=int, default=40, help='Game tick rate (FPS). Higher = faster training.')
+    parser.add_argument('--speed', type=int, default=40, help='Game tick rate (FPS). Higher = faster training. Ignored under --headless.')
     parser.add_argument('--target', action='store_true', help='Use a target network for the Bellman bootstrap.')
     parser.add_argument('--target-update-freq', type=int, default=10, help='Games between target-network hard syncs (only used with --target).')
+    parser.add_argument('--headless', action='store_true', help='Suppress the game window and FPS cap. Use --no-plot to also hide the training plot.')
+    parser.add_argument('--no-plot', action='store_true', help='Suppress the matplotlib training plot.')
+    parser.add_argument('--max-games', type=int, default=None, help='Stop training after this many games. Default: run forever.')
     args = parser.parse_args()
-    train(speed=args.speed, use_target=args.target, target_update_freq=args.target_update_freq)
+    train(
+        speed=args.speed,
+        use_target=args.target,
+        target_update_freq=args.target_update_freq,
+        headless=args.headless,
+        show_plot=not args.no_plot,
+        max_games=args.max_games,
+    )
