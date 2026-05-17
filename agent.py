@@ -13,9 +13,10 @@ LR = 0.001
 
 class Agent:
 
-    def __init__(self, use_target=False, target_update_freq=10, detach_bootstrap=False):
+    def __init__(self, use_target=False, target_update_freq=10, detach_bootstrap=False, epsilon_floor=0):
         self.n_games = 0
         self.epsilon = 0 # randomness
+        self.epsilon_floor = epsilon_floor
         self.gamma = 0.9 # discount rate
         self.memory = deque(maxlen=MAX_MEMORY) # popleft()
         self.model = Linear_QNet(11, 256, 3)
@@ -89,7 +90,7 @@ class Agent:
 
     def get_action(self, state):
         # random moves: tradeoff exploration / exploitation
-        self.epsilon = 80 - self.n_games
+        self.epsilon = max(self.epsilon_floor, 80 - self.n_games)
         final_move = [0,0,0]
         if random.randint(0, 200) < self.epsilon:
             move = random.randint(0, 2)
@@ -103,12 +104,12 @@ class Agent:
         return final_move
 
 
-def train(speed=40, use_target=False, target_update_freq=10, headless=False, show_plot=True, max_games=None, detach_bootstrap=False, log_every=1):
+def train(speed=40, use_target=False, target_update_freq=10, headless=False, show_plot=True, max_games=None, detach_bootstrap=False, log_every=1, epsilon_floor=0):
     plot_scores = []
     plot_mean_scores = []
     total_score = 0
     record = 0
-    agent = Agent(use_target=use_target, target_update_freq=target_update_freq, detach_bootstrap=detach_bootstrap)
+    agent = Agent(use_target=use_target, target_update_freq=target_update_freq, detach_bootstrap=detach_bootstrap, epsilon_floor=epsilon_floor)
     game = SnakeGameAI(speed=speed, headless=headless)
     while True:
         # get old state
@@ -167,6 +168,7 @@ if __name__ == '__main__':
     parser.add_argument('--max-games', type=int, default=None, help='Stop training after this many games. Default: run forever.')
     parser.add_argument('--detach-bootstrap', action='store_true', help='Detach the bootstrap from the autograd graph (semi-gradient Q-learning). No effect when --target is on, since the target network is already detached. Default: residual gradient.')
     parser.add_argument('--log-every', type=int, default=1, help='Print per-game status every N games. Record-setting games are always printed. Default: every game.')
+    parser.add_argument('--epsilon-floor', type=int, default=0, help='Minimum value of epsilon so exploration never fully stops. Random-move probability is roughly N/201 (e.g. 5 = ~2.5%%, 20 = ~10%%). Default 0 preserves the original schedule.')
     args = parser.parse_args()
     train(
         speed=args.speed,
@@ -177,4 +179,5 @@ if __name__ == '__main__':
         max_games=args.max_games,
         detach_bootstrap=args.detach_bootstrap,
         log_every=args.log_every,
+        epsilon_floor=args.epsilon_floor,
     )
