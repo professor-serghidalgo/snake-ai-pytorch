@@ -13,13 +13,15 @@ LR = 0.001
 
 class Agent:
 
-    def __init__(self):
+    def __init__(self, use_target=False, target_update_freq=10):
         self.n_games = 0
         self.epsilon = 0 # randomness
         self.gamma = 0.9 # discount rate
         self.memory = deque(maxlen=MAX_MEMORY) # popleft()
         self.model = Linear_QNet(11, 256, 3)
-        self.trainer = QTrainer(self.model, lr=LR, gamma=self.gamma)
+        self.use_target = use_target
+        self.target_update_freq = target_update_freq
+        self.trainer = QTrainer(self.model, lr=LR, gamma=self.gamma, use_target=use_target)
 
 
     def get_state(self, game):
@@ -101,12 +103,12 @@ class Agent:
         return final_move
 
 
-def train(speed=40):
+def train(speed=40, use_target=False, target_update_freq=10):
     plot_scores = []
     plot_mean_scores = []
     total_score = 0
     record = 0
-    agent = Agent()
+    agent = Agent(use_target=use_target, target_update_freq=target_update_freq)
     game = SnakeGameAI(speed=speed)
     while True:
         # get old state
@@ -131,6 +133,9 @@ def train(speed=40):
             agent.n_games += 1
             agent.train_long_memory()
 
+            if agent.use_target and agent.n_games % agent.target_update_freq == 0:
+                agent.trainer.sync_target()
+
             if score > record:
                 record = score
                 agent.model.save()
@@ -147,5 +152,7 @@ def train(speed=40):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--speed', type=int, default=40, help='Game tick rate (FPS). Higher = faster training.')
+    parser.add_argument('--target', action='store_true', help='Use a target network for the Bellman bootstrap.')
+    parser.add_argument('--target-update-freq', type=int, default=10, help='Games between target-network hard syncs (only used with --target).')
     args = parser.parse_args()
-    train(speed=args.speed)
+    train(speed=args.speed, use_target=args.target, target_update_freq=args.target_update_freq)

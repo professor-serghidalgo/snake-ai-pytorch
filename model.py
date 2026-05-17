@@ -1,3 +1,4 @@
+import copy
 import torch
 import torch.nn as nn
 import torch.optim as optim
@@ -26,12 +27,24 @@ class Linear_QNet(nn.Module):
 
 
 class QTrainer:
-    def __init__(self, model, lr, gamma):
+    def __init__(self, model, lr, gamma, use_target=False):
         self.lr = lr
         self.gamma = gamma
         self.model = model
+        self.use_target = use_target
+        if use_target:
+            self.target_model = copy.deepcopy(model)
+            self.target_model.eval()
+            for p in self.target_model.parameters():
+                p.requires_grad_(False)
+        else:
+            self.target_model = None
         self.optimizer = optim.Adam(model.parameters(), lr=self.lr)
         self.criterion = nn.MSELoss()
+
+    def sync_target(self):
+        if self.use_target:
+            self.target_model.load_state_dict(self.model.state_dict())
 
     def train_step(self, state, action, reward, next_state, done):
         state = torch.tensor(np.asarray(state), dtype=torch.float)
@@ -55,7 +68,12 @@ class QTrainer:
         for idx in range(len(done)):
             Q_new = reward[idx]
             if not done[idx]:
-                Q_new = reward[idx] + self.gamma * torch.max(self.model(next_state[idx]))
+                if self.use_target:
+                    with torch.no_grad():
+                        Q_next = torch.max(self.target_model(next_state[idx]))
+                else:
+                    Q_next = torch.max(self.model(next_state[idx]))
+                Q_new = reward[idx] + self.gamma * Q_next
 
             target[idx][torch.argmax(action[idx]).item()] = Q_new
     
