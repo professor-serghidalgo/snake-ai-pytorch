@@ -13,7 +13,7 @@ LR = 0.001
 
 class Agent:
 
-    def __init__(self, use_target=False, target_update_freq=10):
+    def __init__(self, use_target=False, target_update_freq=10, detach_bootstrap=False):
         self.n_games = 0
         self.epsilon = 0 # randomness
         self.gamma = 0.9 # discount rate
@@ -21,7 +21,7 @@ class Agent:
         self.model = Linear_QNet(11, 256, 3)
         self.use_target = use_target
         self.target_update_freq = target_update_freq
-        self.trainer = QTrainer(self.model, lr=LR, gamma=self.gamma, use_target=use_target)
+        self.trainer = QTrainer(self.model, lr=LR, gamma=self.gamma, use_target=use_target, detach_bootstrap=detach_bootstrap)
 
 
     def get_state(self, game):
@@ -103,12 +103,12 @@ class Agent:
         return final_move
 
 
-def train(speed=40, use_target=False, target_update_freq=10, headless=False, show_plot=True, max_games=None):
+def train(speed=40, use_target=False, target_update_freq=10, headless=False, show_plot=True, max_games=None, detach_bootstrap=False):
     plot_scores = []
     plot_mean_scores = []
     total_score = 0
     record = 0
-    agent = Agent(use_target=use_target, target_update_freq=target_update_freq)
+    agent = Agent(use_target=use_target, target_update_freq=target_update_freq, detach_bootstrap=detach_bootstrap)
     game = SnakeGameAI(speed=speed, headless=headless)
     while True:
         # get old state
@@ -163,6 +163,7 @@ if __name__ == '__main__':
     parser.add_argument('--headless', action='store_true', help='Suppress the game window and FPS cap. Use --no-plot to also hide the training plot.')
     parser.add_argument('--no-plot', action='store_true', help='Suppress the matplotlib training plot.')
     parser.add_argument('--max-games', type=int, default=None, help='Stop training after this many games. Default: run forever.')
+    parser.add_argument('--detach-bootstrap', action='store_true', help='Detach the bootstrap from the autograd graph (semi-gradient Q-learning). No effect when --target is on, since the target network is already detached. Default: residual gradient.')
     args = parser.parse_args()
     train(
         speed=args.speed,
@@ -171,4 +172,5 @@ if __name__ == '__main__':
         headless=args.headless,
         show_plot=not args.no_plot,
         max_games=args.max_games,
+        detach_bootstrap=args.detach_bootstrap,
     )

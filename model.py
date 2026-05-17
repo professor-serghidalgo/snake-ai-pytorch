@@ -27,11 +27,12 @@ class Linear_QNet(nn.Module):
 
 
 class QTrainer:
-    def __init__(self, model, lr, gamma, use_target=False):
+    def __init__(self, model, lr, gamma, use_target=False, detach_bootstrap=False):
         self.lr = lr
         self.gamma = gamma
         self.model = model
         self.use_target = use_target
+        self.detach_bootstrap = detach_bootstrap
         if use_target:
             self.target_model = copy.deepcopy(model)
             self.target_model.eval()
@@ -60,26 +61,25 @@ class QTrainer:
             action = torch.unsqueeze(action, 0)
             reward = torch.unsqueeze(reward, 0)
             done = (done, )
+        done_t = torch.tensor(done, dtype=torch.float)
 
         # 1: predicted Q values with current state
         pred = self.model(state)
 
-        target = pred.clone()
-        for idx in range(len(done)):
-            Q_new = reward[idx]
-            if not done[idx]:
-                if self.use_target:
-                    with torch.no_grad():
-                        Q_next = torch.max(self.target_model(next_state[idx]))
-                else:
-                    Q_next = torch.max(self.model(next_state[idx]))
-                Q_new = reward[idx] + self.gamma * Q_next
+        # 2: bootstrap Q values for next state, batched
+        bootstrap_net = self.target_model if self.use_target else self.model
+        if self.use_target or self.detach_bootstrap:
+            with torch.no_grad():
+                q_next = bootstrap_net(next_state).max(dim=1).values
+        else:
+            q_next = bootstrap_net(next_state).max(dim=1).values
 
-            target[idx][torch.argmax(action[idx]).item()] = Q_new
-    
-        # 2: Q_new = r + y * max(next_predicted Q value) -> only do this if not done
-        # pred.clone()
-        # preds[argmax(action)] = Q_new
+        Q_new = reward + self.gamma * q_next * (1.0 - done_t)
+
+        action_idx = action.argmax(dim=1)
+        target = pred.clone()
+        target[torch.arange(len(done_t)), action_idx] = Q_new
+
         self.optimizer.zero_grad()
         loss = self.criterion(target, pred)
         loss.backward()
